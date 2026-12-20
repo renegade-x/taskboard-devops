@@ -291,8 +291,10 @@ pipeline {
                     kubectl delete namespace $K8S_NAMESPACE --ignore-not-found
 
                     echo "--- Removing Prometheus and Grafana ---"
-                    helm uninstall monitoring --namespace monitoring || true
-                    kubectl delete namespace monitoring --ignore-not-found
+                    # Delete these while the operator is still running, so it can release its finalizers.
+                    kubectl -n monitoring delete prometheus,alertmanager --all --ignore-not-found --timeout=120s || true
+                    helm uninstall monitoring --namespace monitoring --wait --timeout 5m || true
+                    kubectl delete namespace monitoring --ignore-not-found --timeout=180s || true
 
                     echo "--- Removing Docker containers and images ---"
                     pkill -f "socat TCP-LISTEN:300" || true
